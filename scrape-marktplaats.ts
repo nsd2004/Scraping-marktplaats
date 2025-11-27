@@ -19,7 +19,7 @@ const setupStealth = async (page: Page) => {
 
 const handleCookieBanner = async (page: Page) => {
   await delay(3000);
-  const iframeEl = await page.$('iframe#sp_message_iframe_1278200');
+  const iframeEl = await page.$('iframe[id*=sp_message_iframe]');
   if (!iframeEl) return;
   const iframe = await iframeEl.contentFrame();
   if (!iframe) return;
@@ -40,7 +40,11 @@ const getListings = async (page: Page): Promise<Listing[]> => {
       const linkEl = await wrapper.$('a.hz-Listing-coverLink');
       const titleEl = await wrapper.$('h3.hz-Listing-title');
       const priceEl = await wrapper.$('span.hz-Listing-price, p.hz-Listing-price');
-      if (!linkEl || !titleEl) continue;
+
+      if (!linkEl || !titleEl) {
+        console.warn("Skipping listing: Missing essential link or title element.");
+        continue;
+      }
 
       await linkEl.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'auto' }));
       await page.waitForFunction(el => el.offsetParent !== null, {}, linkEl);
@@ -53,16 +57,34 @@ const getListings = async (page: Page): Promise<Listing[]> => {
       }
 
       let href = await page.evaluate(el => el.getAttribute('href'), linkEl);
-      if (!href?.startsWith('http')) href = 'https://www.marktplaats.nl' + href;
+      if (!href) {
+          console.warn("Skipping listing: Failed to extract URL");
+          continue;
+      }
 
-      const name = await page.evaluate(el => el.textContent?.trim() ?? 'N/A', titleEl);
+      if (!href.startsWith('http')) href = 'https://www.marktplaats.nl' + href;
+
+      const name = await page.evaluate(el => el.textContent?.trim(), titleEl);
       const price = priceEl
-        ? await page.evaluate(el => el.textContent?.trim() ?? 'N/A', priceEl)
-        : 'N/A';
+        ? await page.evaluate(el => el.textContent?.trim(), priceEl)
+        : null; 
 
-      listings.push({ name, price, url: href ?? 'N/A' });
+      const finalName = name ?? '';
+      const finalPrice = price ?? '';
+      const finalUrl = href ?? '';
+      
+      if (finalName.length > 0 && finalUrl.length > 0) {
+        listings.push({ 
+            name: finalName, 
+            price: finalPrice || 'N/A', 
+            url: finalUrl 
+        });
+      } else {
+          console.warn(`Skipping listing: Data incomplete (Name: ${finalName}, URL: ${finalUrl}).`);
+      }
+      
     } catch (err) {
-      console.error("Listing processing failed:", err);
+      console.error("Listing processing failed with unexpected error:", err);
     }
   }
 
@@ -72,7 +94,7 @@ const getListings = async (page: Page): Promise<Listing[]> => {
 async function main() {
   const browser = await puppeteer.launch({ headless: false, args: ["--no-sandbox"] });
   const page = await browser.newPage();
-  await page.setViewport({ width: 1280, height: 800 });
+  await page.setViewport({ width: 1920, height: 1080 });
   page.setDefaultTimeout(60000);
   await setupStealth(page);
 

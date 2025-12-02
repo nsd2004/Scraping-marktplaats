@@ -1,5 +1,5 @@
 import { Page } from "puppeteer";
-import { Platform, Listing } from "./base.js";
+import { Platform, Listing } from "./base";
 
 export class Asos extends Platform {
   name = "asos";

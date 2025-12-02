@@ -2,18 +2,22 @@ import { Page } from "puppeteer";
 
 export interface Listing {
   title: string;
-  price: number;
+  price: string;
   url: string;
 }
 
-export interface Platform {
-  name: string;
+export abstract class Platform {
+  abstract name: string;
 
-  scrapeSearchPage(
+  abstract scrapeSearchPage(
     page: Page,
     keyword: string,
     limit: number
   ): Promise<string[]>;
 
-  scrapeItemPage(page: Page): Promise<Listing>;
+  abstract scrapeItemPage(page: Page, url: string): Promise<Listing>;
+
+  protected delay(ms: number) {
+    return new Promise(res => setTimeout(res, ms));
+  }
 }
